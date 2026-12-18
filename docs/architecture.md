@@ -16,7 +16,7 @@ Le principe directeur : **la logique d'image ne connaît ni Tkinter ni le disque
 | `config.py` | Lecture/écriture du JSON de réglages, valeurs par défaut, accesseurs qui **valident** chaque réglage |
 | `formats.py` | Formats de sortie (3:4, 4:5, 1:1, 9:16), largeurs, détection du type de ratio d'une photo, nombre de tranches d'un panorama |
 | `kinds.py` | Les « types » d'images produites (`framed`, `with_sig`, `part1`…, `crop34`) et la place des deux « photos entières » d'un paysage dans le carrousel (avant / après le découpage, à la fin) |
-| `pairs.py` | Paires de paysages (deux photos empilées sur un slide) : photos éligibles, paires valides pour un lot, ordre des clés ; la paire est l'image `<première photo>|pair`, la seconde photo n'a plus d'image à elle |
+| `pairs.py` | Paires de paysages (deux photos empilées sur un slide) : photos éligibles, paires valides pour un lot, ordre des clés ; la paire est l'image `<première photo>|pair`, la paire remplace seulement la photo entière « droite » (`REPLACED_KIND`) des deux photos, leurs tranches et leur photo pivotée restent |
 | `outputs.py` | Quelles images produire pour une photo (`kinds_for_ratio`), leur rendu (`iter_outputs`), taille finale, noms de fichiers |
 | `pipeline.py` | Traitement d'un lot : découverte des fichiers, ordre, numérotation, écriture, parallélisme, annulation |
 | `presets.py` | Préréglages nommés (fournis + ceux de l'utilisateur dans la config) |

@@ -24,9 +24,12 @@ class PairRulesTests(unittest.TestCase):
         config = {"pairs": {"a": "b", "d": "c", "b": "d", "x": "a"}}
         self.assertEqual(pairs.active_pairs(files, config, lambda p: sizes[str(p)]), {"a": "b"})
 
-    def test_order_with_pair_replaces_first_image_of_both_photos(self):
-        order = ["a|part1", "c|framed", "a|part2", "b|part1", "d|framed"]
-        self.assertEqual(pairs.order_with_pair(order, "a", "b", "a|pair"), ["a|pair", "c|framed", "d|framed"])
+    def test_order_with_pair_replaces_the_upright_whole_photos_only(self):
+        order = ["a|part1_with_sig", "a|part1", "c|framed", "b|part1_with_sig", "b|part2", "d|framed"]
+        self.assertEqual(
+            pairs.order_with_pair(order, "a", "b", "a|pair"),
+            ["a|pair", "a|part1", "c|framed", "b|part2", "d|framed"],
+        )
         self.assertEqual(pairs.order_with_pair(["c|framed"], "a", "b", "a|pair"), ["c|framed", "a|pair"])
 
     def test_order_without_pair_restores_both_photos_in_place(self):
@@ -86,29 +89,41 @@ class PairPipelineTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_planned_items_replace_both_photos_by_one_pair(self):
+    def test_planned_items_keep_slices_and_rotated_photo_but_not_the_upright_one(self):
         items = pipeline.planned_items([self.a, self.b, self.c], self.config)
-        self.assertEqual(items, [(self.a, "pair"), (self.c, "framed")])
+        kinds = {kind for _, kind in items if _ == self.a}
+        self.assertEqual(items[0], (self.a, "pair"))
+        self.assertEqual(kinds, {"pair", "part1", "part2", "part2_with_sig"})
+        self.assertEqual({kind for path, kind in items if path == self.b}, {"part1", "part2", "part2_with_sig"})
+        self.assertEqual(items[-1], (self.c, "framed"))
 
     def test_without_pairs_nothing_changes(self):
         items = pipeline.planned_items([self.a, self.b], {})
         self.assertNotIn("pair", [kind for _, kind in items])
 
-    def test_batch_writes_one_numbered_slide_for_the_pair(self):
+    def test_batch_writes_the_pair_and_the_other_images_of_both_photos(self):
         out = self.dir / "out"
         results = pipeline.process_batch([self.a, self.b, self.c], out, self.config, number_files=True)
-        self.assertEqual(sorted(p.name for p in out.iterdir()), ["01_a_pair.jpg", "02_c_framed.jpg"])
-        self.assertEqual([r.status for r in results], ["ok", "ok"])
+        names = sorted(p.name for p in out.iterdir())
+        self.assertEqual(len(names), 8)
+        self.assertIn("01_a_pair.jpg", names)
+        self.assertEqual([n for n in names if "part1_with_sig" in n], [])
+        self.assertTrue(any(n.endswith("a_part2_with_sig.jpg") for n in names))
+        self.assertTrue(any(n.endswith("b_part1.jpg") for n in names))
+        self.assertTrue(any(n.endswith("c_framed.jpg") for n in names))
+        self.assertEqual([r.status for r in results], ["ok", "ok", "ok"])
         with Image.open(out / "01_a_pair.jpg") as img:
             self.assertEqual(img.size[1] * 3, img.size[0] * 4)
 
     def test_excluded_pair_is_not_written(self):
         out = self.dir / "out"
         pipeline.process_batch([self.a, self.b], out, self.config, excluded={outputs.item_key(self.a, "pair")})
-        self.assertEqual(list(out.iterdir()), [])
+        names = [p.name for p in out.iterdir()]
+        self.assertFalse(any("pair" in n for n in names))
+        self.assertEqual(len(names), 6)
 
     def test_render_output_and_thumbnails_know_the_pair(self):
-        self.assertEqual([kind for kind, _ in outputs.render_outputs(self.a, self.config, 400)], ["pair"])
+        self.assertEqual(outputs.render_outputs(self.a, self.config, 400)[0][0], "pair")
         self.assertIsNotNone(outputs.render_output(self.a, self.config, "pair", 400))
         self.assertIsNone(outputs.render_output(self.a, {}, "pair", 400))
 
@@ -145,7 +160,8 @@ class PairModelTests(unittest.TestCase):
         self.model.rebuild({"pairs": {str(self.a): str(self.b)}}, [], lambda key, path: None)
         tile = self.model.tiles[0]
         self.assertEqual((tile.kind, tile.partner), ("pair", self.b))
-        self.assertEqual(len(self.model.tiles), 2)
+        self.assertEqual(len(self.model.tiles), 1 + 3 + 3 + 1)
+        self.assertFalse(any(t.kind == "part1_with_sig" for t in self.model.tiles))
         self.assertFalse(self.model.pairable(0, {}))
 
     def test_cache_key_of_a_pair_depends_on_the_partner(self):

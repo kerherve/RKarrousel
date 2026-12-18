@@ -4,6 +4,16 @@ Each `## vX.Y.Z` section becomes the GitHub release text and is shown in the app
 (see `tools/release_notes.py`). Write both languages before tagging: `### English` first, then `### Français`.
 Chaque section `## vX.Y.Z` devient le texte de la release ; l'appli n'affiche que la langue choisie.
 
+## v0.14.1
+
+### English
+
+- Pairs of landscapes: the two photos keep their slices and their rotated photo; the pair only replaces their upright whole photo. (In v0.14.0 the pair replaced all the images of both photos.)
+
+### Français
+
+- Paires de paysages : les deux photos gardent leurs tranches et leur photo pivotée ; la paire ne remplace que leur photo entière « droite ». (En v0.14.0, la paire remplaçait toutes les images des deux photos.)
+
 ## v0.14.0
 
 ### English

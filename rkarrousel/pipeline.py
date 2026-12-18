@@ -14,7 +14,7 @@ from rkarrousel.formats import detect_ratio_type, output_format_of
 from rkarrousel.imaging.frames import open_image, save_image
 from rkarrousel.kinds import is_at_end
 from rkarrousel.outputs import finalize_size, item_key, iter_outputs, kinds_for_size, output_name, render_pair_output
-from rkarrousel.pairs import PAIR_KIND, active_pairs
+from rkarrousel.pairs import PAIR_KIND, REPLACED_KIND, active_pairs
 
 logger = logging.getLogger("imagesplitter")
 
@@ -47,20 +47,26 @@ def peek_size(path: Path) -> Tuple[int, int]:
     return width, height
 
 
+def photo_kinds(path: Path, width: int, height: int, config: dict) -> List[str]:
+    """Images d'une photo. Dans une paire (`config['pairs']`), la photo entière « droite » est remplacée par la paire,
+    rangée sous la première photo ; les autres images restent."""
+    kinds = kinds_for_size(width, height, config)
+    pairs = config.get("pairs") or {}
+    if str(path) in pairs:
+        return [PAIR_KIND] + [k for k in kinds if k != REPLACED_KIND]
+    if str(path) in pairs.values():
+        return [k for k in kinds if k != REPLACED_KIND]
+    return kinds
+
+
 def planned_items(files: Sequence[Path], config: dict) -> List[Tuple[Path, str]]:
     """Liste à plat (source, kind) de toutes les images de sortie prévues, dans l'ordre naturel."""
     items: List[Tuple[Path, str]] = []
-    pairs = active_pairs(files, config, peek_size)
-    seconds = set(pairs.values())
+    config = {**config, "pairs": active_pairs(files, config, peek_size)}  # seules les paires valides comptent
     for path in files:
-        if str(path) in seconds:
-            continue  # la seconde photo d'une paire n'a pas d'image à elle
-        if str(path) in pairs:
-            items.append((path, PAIR_KIND))
-            continue
         try:
             width, height = peek_size(path)
-            kinds = kinds_for_size(width, height, config)
+            kinds = photo_kinds(path, width, height, config)
         except Exception:
             logger.exception("Lecture impossible : %s", path)
             continue
@@ -94,8 +100,9 @@ def process_image(
     excluded: Optional[Collection[str]] = None,
 ) -> List[Path]:
     crop_offset = crop_offset_for(config, input_path)
+    output_files: List[Path] = []
     if str(input_path) in (config.get("pairs") or {}):
-        return _process_pair(input_path, output_dir, config, prefixes, excluded)
+        output_files += _process_pair(input_path, output_dir, config, prefixes, excluded)
     config = config_for_photo(config, input_path)  # réglages propres à cette photo (couleur du cadre…)
     img = open_image(input_path)
     width, height = img.size
@@ -114,8 +121,7 @@ def process_image(
     say(f"→ {input_path.name} : {labels[ratio_type]} détecté")
 
     quality = jpeg_quality_of(config)
-    output_files: List[Path] = []
-    wanted = [k for k in kinds_for_size(width, height, config) if item_key(input_path, k) not in (excluded or ())]
+    wanted = [k for k in photo_kinds(input_path, width, height, config) if k != PAIR_KIND and item_key(input_path, k) not in (excluded or ())]
     for kind, out_img in iter_outputs(img, config, only=wanted, crop_offset=crop_offset):
         prefix = (prefixes or {}).get(item_key(input_path, kind), "")
         out_path = output_dir / output_name(input_path, kind, prefix, config)
@@ -163,14 +169,11 @@ def process_batch(
     excluded = set(excluded or ())
     pairs = active_pairs(files, config, peek_size)
     config = {**config, "pairs": pairs}  # seules les paires valides pour ce lot comptent
-    seconds = set(pairs.values())
-    planning_files = list(files)  # la numérotation se calcule sur toutes les photos, paires comprises
-    files = [path for path in files if str(path) not in seconds]  # la seconde photo est dans la paire
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     prefixes = None
     if number_files:
-        items = [item for item in planned_items(planning_files, config) if item_key(*item) not in excluded]
+        items = [item for item in planned_items(files, config) if item_key(*item) not in excluded]
         prefixes = build_prefixes(merge_order(order or [], items))
 
     total = len(files)
