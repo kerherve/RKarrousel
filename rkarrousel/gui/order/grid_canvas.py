@@ -21,6 +21,7 @@ class _Drag:
     y0: int
     moved: bool = False
     target: Optional[int] = None
+    pair: Optional[int] = None  # vignette sur laquelle on dépose pour former une paire de paysages
 
 
 class GridCanvas(tk.Canvas):
@@ -37,11 +38,14 @@ class GridCanvas(tk.Canvas):
         on_reorder: Callable[[int, int], None],
         on_open: Callable[[int], None],
         on_context: Callable[[int, int, int], None],
+        can_pair: Callable[[int, int], bool] = lambda source, target: False,
+        on_pair: Callable[[int, int], None] = lambda source, target: None,
     ):
         super().__init__(parent, width=layout.canvas_width, bg="#000000" if dark else "#ffffff", highlightthickness=0)
         self.layout, self.model, self.dark = layout, model, dark
         self.on_select, self.on_toggle_exclude, self.on_reorder = on_select, on_toggle_exclude, on_reorder
         self.on_open, self.on_context = on_open, on_context
+        self.can_pair, self.on_pair = can_pair, on_pair
         self.drag: Optional[_Drag] = None
         self.bind("<ButtonPress-1>", self._on_press)
         self.bind("<B1-Motion>", self._on_motion)
@@ -113,7 +117,11 @@ class GridCanvas(tk.Canvas):
         cap = int(36 * s)  # légende
         self.create_rectangle(x, y + h - cap, x + w, y + h, fill="#000000", stipple="gray50", outline="")
         self.create_text(x + int(8 * s), y + h - cap // 2, anchor=tk.W, fill="#ffffff", font=("Segoe UI", 8),
-                         text=f"{tile.source.name}\n{kind_label(tile.kind)}", width=w - int(16 * s))
+                         text=f"{self._caption(tile)}\n{kind_label(tile.kind)}", width=w - int(16 * s))
+
+    @staticmethod
+    def _caption(tile: Tile) -> str:
+        return f"{tile.source.name} + {tile.partner.name}" if tile.partner else tile.source.name
 
     # ------------------------------------------------------------------ souris
     def _canvas_point(self, event):
@@ -156,15 +164,34 @@ class GridCanvas(tk.Canvas):
             self.create_image(x, y, image=photo, tags="ghost")
             self.create_rectangle(x - layout.tile_w // 2, y - layout.tile_h // 2, x + layout.tile_w // 2,
                                   y + layout.tile_h // 2, outline="#0095f6", width=3, tags="ghost")
-        drag.target = layout.slot_at(x, y, len(self.model.tiles))
-        tx, ty = layout.slot_origin(drag.target)
         self.delete("slot")
-        self.create_rectangle(tx, ty, tx + layout.tile_w, ty + layout.tile_h, outline="#ffb400", width=4, tags="slot")
+        drag.pair = self._pair_drop(drag.index, x, y)
+        if drag.pair is not None:  # au centre d'un autre paysage : on forme une paire
+            drag.target = None
+            tx, ty = layout.slot_origin(drag.pair)
+            self.create_rectangle(tx, ty, tx + layout.tile_w, ty + layout.tile_h, outline="#2e7d32", width=5, tags="slot")
+            self.create_text(tx + layout.tile_w // 2, ty + layout.tile_h // 2, text=t("order_pair_drop"), fill="#ffffff",
+                             font=("Segoe UI", 12, "bold"), width=layout.tile_w - 20, justify=tk.CENTER, tags="slot")
+        else:
+            drag.target = layout.slot_at(x, y, len(self.model.tiles))
+            tx, ty = layout.slot_origin(drag.target)
+            self.create_rectangle(tx, ty, tx + layout.tile_w, ty + layout.tile_h, outline="#ffb400", width=4, tags="slot")
         self.tag_raise("ghost")
         if event.y < 30:  # défilement automatique près des bords
             self.yview_scroll(-1, "units")
         elif event.y > self.winfo_height() - 30:
             self.yview_scroll(1, "units")
+
+    def _pair_drop(self, source: int, x: float, y: float) -> Optional[int]:
+        """Vignette dont on survole la zone centrale et avec laquelle `source` peut former une paire, sinon None (les bords
+        d'une vignette gardent leur rôle : réordonner)."""
+        layout = self.layout
+        hover = layout.tile_at(x, y, len(self.model.tiles))
+        if hover is None or not self.can_pair(source, hover):
+            return None
+        ox, oy = layout.slot_origin(hover)
+        inside = ox + layout.tile_w * 0.25 <= x <= ox + layout.tile_w * 0.75 and oy + layout.tile_h * 0.25 <= y <= oy + layout.tile_h * 0.75
+        return hover if inside else None
 
     def _on_release(self, event) -> None:
         drag, self.drag = self.drag, None
@@ -172,6 +199,9 @@ class GridCanvas(tk.Canvas):
             return
         if not drag.moved:
             self.on_select(drag.index)
+            return
+        if drag.pair is not None:
+            self.on_pair(drag.index, drag.pair)
             return
         target = drag.index if drag.target is None else drag.target
         if target != drag.index:

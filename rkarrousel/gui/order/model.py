@@ -9,7 +9,8 @@ from PIL import Image
 from rkarrousel.config import crop_offset_for
 from rkarrousel.kinds import KIND_CROP
 from rkarrousel.outputs import item_key
-from rkarrousel.pipeline import merge_order, planned_items
+from rkarrousel.pairs import PAIR_KIND, is_pairable, partner_of
+from rkarrousel.pipeline import merge_order, peek_size, planned_items
 
 # Réglages qui changent le rendu : quand l'un d'eux change, les aperçus en cache ne sont plus valables.
 RENDER_KEYS = (
@@ -31,6 +32,12 @@ def cache_key(key: str, path: Path, config: dict) -> str:
     except OSError:
         mtime = 0
     offset = f"|{crop_offset_for(config, path):.4f}" if key.endswith(f"|{KIND_CROP}") else ""
+    partner = partner_of(config, path) if key.endswith(f"|{PAIR_KIND}") else ""
+    if partner:  # une paire dépend aussi de sa seconde photo
+        try:
+            offset += f"|{partner}|{Path(partner).stat().st_mtime}"
+        except OSError:
+            offset += f"|{partner}"
     return f"{key}|{mtime}{offset}"
 
 
@@ -43,6 +50,7 @@ class Tile:
     photo: object = None      # image affichable (ImageTk), créée à la demande par la grille
     error: str = ""
     excluded: bool = False
+    partner: Optional[Path] = None  # seconde photo d'une paire (type « pair »)
 
 
 class OrderModel:
@@ -53,6 +61,7 @@ class OrderModel:
         self.excluded: Set[str] = set(excluded or ())
         self.tiles: List[Tile] = []
         self.selected: Optional[int] = None
+        self._sizes: Dict[Path, Tuple[int, int]] = {}
 
     def rebuild(
         self,
@@ -70,6 +79,8 @@ class OrderModel:
         for key in merge_order(order, planned):
             path, kind = by_key[key]
             tile = Tile(key, path, kind, excluded=key in self.excluded)
+            if kind == PAIR_KIND:
+                tile.partner = Path(partner_of(config, path))
             tile.thumb = lookup(key, path)
             if tile.thumb is None:
                 pending[path] = True
@@ -125,6 +136,32 @@ class OrderModel:
         excluded = sum(1 for tile in self.tiles if tile.excluded)
         failed = any(tile.error for tile in self.tiles if tile.thumb is None)
         return len(self.tiles), ready, excluded, failed
+
+    # ------------------------------------------------------------------ paires de paysages
+    def pairable(self, index: int, config: dict) -> bool:
+        """Cette vignette est celle d'une photo paysage seule (pas déjà une paire) : on peut l'associer à une autre."""
+        tile = self.tiles[index]
+        if tile.kind == PAIR_KIND:
+            return False
+        if tile.source not in self._sizes:
+            try:
+                self._sizes[tile.source] = peek_size(tile.source)
+            except Exception:
+                self._sizes[tile.source] = (0, 0)
+        return is_pairable(*self._sizes[tile.source], config)
+
+    def can_pair(self, source: int, target: int, config: dict) -> bool:
+        """Deux vignettes de deux photos paysage différentes, libres toutes les deux."""
+        return (
+            source != target
+            and self.tiles[source].source != self.tiles[target].source
+            and self.pairable(source, config)
+            and self.pairable(target, config)
+        )
+
+    def next_pair_target(self, index: int, config: dict) -> Optional[int]:
+        """La prochaine vignette (après `index`) avec laquelle on peut former une paire, ou None."""
+        return next((j for j in range(index + 1, len(self.tiles)) if self.can_pair(index, j, config)), None)
 
     # ------------------------------------------------------------------ modifications
     def toggle_selected_exclusion(self) -> bool:

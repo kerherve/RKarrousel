@@ -235,7 +235,7 @@ STRINGS = {
     "order_refresh": "Rafraîchir l'aperçu",
     "order_reset": "Ordre naturel",
     "order_close": "Fermer",
-    "order_hint": "Glissez une image pour la déplacer ; la croix en haut à droite l'exclut ; double-clic sur un « recadrage » pour régler le cadrage. Les numéros sont ceux qui préfixeront les fichiers (01_, 02_…) si la numérotation est activée à l'étape Export.",
+    "order_hint": "Glissez une image pour la déplacer ; la croix en haut à droite l'exclut ; double-clic sur un « recadrage » pour régler le cadrage ; glissez un paysage au centre d'un autre pour les empiler sur un seul slide. Les numéros sont ceux qui préfixeront les fichiers (01_, 02_…) si la numérotation est activée à l'étape Export.",
     "order_rendering": "Calcul des aperçus : {done}/{total}",
     "order_count": "{total} image(s)",
     "order_error": "Erreur : {message}",
@@ -248,4 +248,9 @@ STRINGS = {
     "kind_part_n": "panorama, partie {n}",
     "kind_part1_with_sig": "portrait entier",
     "kind_part2_with_sig": "portrait entier (pivoté)",
+    "order_pair_next": "Associer avec la suivante",
+    "order_unpair": "Dissocier",
+    "order_pair_swap": "Inverser haut / bas",
+    "order_pair_drop": "Associer\n(paire de paysages)",
+    "kind_pair": "paire de paysages",
 }

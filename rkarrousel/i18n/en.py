@@ -235,7 +235,7 @@ STRINGS = {
     "order_refresh": "Refresh preview",
     "order_reset": "Natural order",
     "order_close": "Close",
-    "order_hint": "Drag an image to move it; the cross at the top right excludes it; double-click a “crop” to adjust the framing. The numbers are the ones that will prefix the files (01_, 02_…) if numbering is turned on in the Export step.",
+    "order_hint": "Drag an image to move it; the cross at the top right excludes it; double-click a “crop” to adjust the framing; drop a landscape on the centre of another to stack both on one slide. The numbers are the ones that will prefix the files (01_, 02_…) if numbering is turned on in the Export step.",
     "order_rendering": "Rendering previews: {done}/{total}",
     "order_count": "{total} image(s)",
     "order_error": "Error: {message}",
@@ -248,4 +248,9 @@ STRINGS = {
     "kind_part_n": "panorama, part {n}",
     "kind_part1_with_sig": "full portrait",
     "kind_part2_with_sig": "full portrait (rotated)",
+    "order_pair_next": "Pair with the next one",
+    "order_unpair": "Unpair",
+    "order_pair_swap": "Swap top / bottom",
+    "order_pair_drop": "Pair up\n(two landscapes)",
+    "kind_pair": "landscape pair",
 }

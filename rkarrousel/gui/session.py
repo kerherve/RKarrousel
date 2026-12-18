@@ -14,6 +14,7 @@ class Session:
     selected_paths: List[str] = field(default_factory=list)   # fichiers et dossiers ajoutés
     order: List[str] = field(default_factory=list)            # clés des images de sortie, dans l'ordre choisi
     excluded: Set[str] = field(default_factory=set)           # clés des images de sortie exclues
+    pairs: Dict[str, str] = field(default_factory=dict)       # paires de paysages : première photo → seconde
     preview_cache: Dict[str, Tuple[str, Image.Image]] = field(default_factory=dict)
     layout: Tuple[str, ...] = tuple(DEFAULT_PLACEMENTS[kind] for kind in PLACEABLE_KINDS)  # place des photos entières
 
@@ -32,3 +33,4 @@ class Session:
         self.selected_paths = []
         self.order = []
         self.excluded = set()
+        self.pairs = {}

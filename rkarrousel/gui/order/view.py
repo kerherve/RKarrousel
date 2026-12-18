@@ -15,6 +15,7 @@ from rkarrousel.gui.order.model import OrderModel, render_signature
 from rkarrousel.gui.order.thumbnails import ThumbnailService
 from rkarrousel.i18n import t
 from rkarrousel.kinds import KIND_CROP
+from rkarrousel.gui.order.pairing import PairController
 
 
 class OrderView(ttk.Frame):
@@ -31,14 +32,18 @@ class OrderView(ttk.Frame):
         excluded: Optional[Set[str]] = None,
         on_crop: Optional[Callable[[Path, float], None]] = None,
         on_adjust: Optional[Callable[[], None]] = None,
+        on_pairs: Optional[Callable[[Dict[str, str]], None]] = None,
     ):
         """`on_adjust` : « Ajuster cette image » (la vignette sélectionnée) ; `on_change` : l'ordre ou les exclusions
-        ont changé ; `get_config` : les réglages à jour (recalculés à la demande)."""
+        ont changé ; `get_config` : les réglages à jour (recalculés à la demande) ; `on_pairs` : les paires de paysages
+        ont changé (sans lui, on ne peut pas associer deux photos)."""
         super().__init__(parent)
         scale = max(1.0, self.winfo_fpixels("1i") / 96)
         self.scale, self.dark = scale, dark
         self.config_snapshot = dict(config)
         self.on_change, self.get_config, self.on_crop, self.on_adjust = on_change, get_config, on_crop, on_adjust
+        self.on_pairs = on_pairs
+        self.pairing = PairController(self)
         self.files = list(files)
         self.layout = GridLayout(scale, output_format_of(config))
         self.model = OrderModel(files, excluded)
@@ -62,6 +67,8 @@ class OrderView(ttk.Frame):
         self.exclude_btn.pack(side=tk.RIGHT, padx=(0, 8))
         self.crop_btn = ttk.Button(toolbar, text=t("order_crop"), command=self.crop_selected)
         self.crop_btn.pack(side=tk.RIGHT, padx=(0, 8))
+        self.pair_btn = ttk.Button(toolbar, text=t("order_pair_next"), command=self.pairing.pair_selected)
+        self.pair_btn.pack(side=tk.RIGHT, padx=(0, 8))
         self.view_btn = ttk.Button(toolbar, text=t("order_adjust"), command=self.adjust_selected)
         self.view_btn.pack(side=tk.RIGHT, padx=(0, 8))
 
@@ -82,6 +89,7 @@ class OrderView(ttk.Frame):
             body, layout, self.model, self.dark,
             on_select=self.select, on_toggle_exclude=self.toggle_exclude, on_reorder=self.reorder,
             on_open=self.open_tile, on_context=self._popup_menu,
+            can_pair=self.pairing.can_pair, on_pair=self.pairing.pair_tiles,
         )
         scrollbar = ttk.Scrollbar(body, orient=tk.VERTICAL, command=self.grid_canvas.yview)
         self.grid_canvas.configure(yscrollcommand=scrollbar.set)
@@ -94,6 +102,8 @@ class OrderView(ttk.Frame):
         self.menu.add_command(label=t("order_adjust"), command=self.adjust_selected)
         self.menu.add_command(label=t("order_exclude"), command=self.toggle_exclude)
         self.menu.add_command(label=t("order_crop"), command=self.crop_selected)
+        self.menu.add_command(label=t("order_pair_next"), command=self.pairing.pair_selected)
+        self.menu.add_command(label=t("order_pair_swap"), command=self.pairing.swap_pair)
         self._update_buttons()
 
     # ------------------------------------------------------------------ contenu
@@ -159,6 +169,11 @@ class OrderView(ttk.Frame):
         self.exclude_btn.configure(text=label)
         self.menu.entryconfigure(1, label=label)
         self.menu.entryconfigure(2, state=tk.NORMAL if can_crop else tk.DISABLED)
+        pair_label, can_link, can_swap = self.pairing.controls(tile)
+        self.pair_btn.configure(text=pair_label)
+        self.pair_btn.state(["!disabled"] if can_link else ["disabled"])
+        self.menu.entryconfigure(3, label=pair_label, state=tk.NORMAL if can_link else tk.DISABLED)
+        self.menu.entryconfigure(4, state=tk.NORMAL if can_swap else tk.DISABLED)
 
     # ------------------------------------------------------------------ actions
     def select(self, index: Optional[int]) -> None:
