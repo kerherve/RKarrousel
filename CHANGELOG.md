@@ -4,6 +4,20 @@ Each `## vX.Y.Z` section becomes the GitHub release text and is shown in the app
 (see `tools/release_notes.py`). Write both languages before tagging: `### English` first, then `### Français`.
 Chaque section `## vX.Y.Z` devient le texte de la release ; l'appli n'affiche que la langue choisie.
 
+## v0.14.0
+
+### English
+
+- Two landscapes on one slide: in the Order step, drop a landscape photo on the centre of another (a green "Pair up" frame appears), or select one and click "Pair with the next one" (also in the right-click menu). The two photos are stacked in a single slide of the output format (two 3:2 photos make an exact 3:4 slide), the first on top, with the frame around the slide and a line of the same thickness between them.
+- The pair takes the place of the first photo and replaces all the images of both photos. The frame colour follows your usual settings (fixed, or taken from both photos); there is no signature and no blurred background on a pair.
+- "Unpair" restores the photos where the pair was; "Swap top / bottom" exchanges them.
+
+### Français
+
+- Deux paysages sur un slide : à l'étape Ordre, déposez une photo paysage au centre d'une autre (un cadre vert « Associer » apparaît), ou sélectionnez-en une et cliquez « Associer avec la suivante » (aussi dans le clic droit). Les deux photos s'empilent dans un seul slide au format de sortie (deux photos 3:2 font un slide 3:4 exact), la première en haut, avec le cadre autour du slide et une ligne de même épaisseur entre elles.
+- La paire prend la place de la première photo et remplace toutes les images des deux photos. La couleur du cadre suit vos réglages habituels (fixe, ou tirée des deux photos) ; pas de signature ni de fond flou sur une paire.
+- « Dissocier » remet les photos à la place de la paire ; « Inverser haut / bas » les échange.
+
 ## v0.13.3
 
 ### English
