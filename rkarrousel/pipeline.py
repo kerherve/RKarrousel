@@ -13,7 +13,8 @@ from rkarrousel.config import config_for_photo, crop_offset_for, jpeg_quality_of
 from rkarrousel.formats import detect_ratio_type, output_format_of
 from rkarrousel.imaging.frames import open_image, save_image
 from rkarrousel.kinds import is_at_end
-from rkarrousel.outputs import finalize_size, item_key, iter_outputs, kinds_for_size, output_name
+from rkarrousel.outputs import finalize_size, item_key, iter_outputs, kinds_for_size, output_name, render_pair_output
+from rkarrousel.pairs import PAIR_KIND, active_pairs
 
 logger = logging.getLogger("imagesplitter")
 
@@ -49,7 +50,14 @@ def peek_size(path: Path) -> Tuple[int, int]:
 def planned_items(files: Sequence[Path], config: dict) -> List[Tuple[Path, str]]:
     """Liste à plat (source, kind) de toutes les images de sortie prévues, dans l'ordre naturel."""
     items: List[Tuple[Path, str]] = []
+    pairs = active_pairs(files, config, peek_size)
+    seconds = set(pairs.values())
     for path in files:
+        if str(path) in seconds:
+            continue  # la seconde photo d'une paire n'a pas d'image à elle
+        if str(path) in pairs:
+            items.append((path, PAIR_KIND))
+            continue
         try:
             width, height = peek_size(path)
             kinds = kinds_for_size(width, height, config)
@@ -86,6 +94,8 @@ def process_image(
     excluded: Optional[Collection[str]] = None,
 ) -> List[Path]:
     crop_offset = crop_offset_for(config, input_path)
+    if str(input_path) in (config.get("pairs") or {}):
+        return _process_pair(input_path, output_dir, config, prefixes, excluded)
     config = config_for_photo(config, input_path)  # réglages propres à cette photo (couleur du cadre…)
     img = open_image(input_path)
     width, height = img.size
@@ -114,6 +124,20 @@ def process_image(
     return output_files
 
 
+def _process_pair(
+    input_path: Path, output_dir: Path, config: dict, prefixes: Optional[Dict[str, str]], excluded: Optional[Collection[str]]
+) -> List[Path]:
+    """Slide de deux paysages empilés, rangé sous la première photo (`config['pairs']`, déjà validé pour le lot)."""
+    key = item_key(input_path, PAIR_KIND)
+    if key in (excluded or ()):
+        return []
+    say(f"→ {input_path.name} + {Path(config['pairs'][str(input_path)]).name} : paire de paysages")
+    out_img = render_pair_output(input_path, config)
+    out_path = output_dir / output_name(input_path, PAIR_KIND, (prefixes or {}).get(key, ""), config)
+    save_image(finalize_size(out_img, config_for_photo(config, input_path)), out_path, jpeg_quality_of(config))
+    return [out_path]
+
+
 @dataclass
 class FileResult:
     path: Path
@@ -137,11 +161,16 @@ def process_batch(
     `order` (liste de clés item_key ; les éléments absents suivent dans l'ordre naturel).
     `excluded` : clés item_key des images de sortie à ne pas produire (elles ne sont pas numérotées)."""
     excluded = set(excluded or ())
+    pairs = active_pairs(files, config, peek_size)
+    config = {**config, "pairs": pairs}  # seules les paires valides pour ce lot comptent
+    seconds = set(pairs.values())
+    planning_files = list(files)  # la numérotation se calcule sur toutes les photos, paires comprises
+    files = [path for path in files if str(path) not in seconds]  # la seconde photo est dans la paire
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     prefixes = None
     if number_files:
-        items = [item for item in planned_items(files, config) if item_key(*item) not in excluded]
+        items = [item for item in planned_items(planning_files, config) if item_key(*item) not in excluded]
         prefixes = build_prefixes(merge_order(order or [], items))
 
     total = len(files)

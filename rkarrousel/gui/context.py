@@ -46,8 +46,9 @@ class AppContext:
 
     # --- configuration
     def collect_config(self) -> dict:
-        """Recopie les réglages de l'écran dans la config et la renvoie."""
-        return self.model.collect(self.config)
+        """Recopie les réglages de l'écran dans la config et renvoie une copie, à laquelle s'ajoutent les paires de
+        paysages de la session (elles ne sont pas des réglages : jamais écrites dans le fichier de config)."""
+        return {**self.model.collect(self.config), "pairs": dict(self.session.pairs)}
 
     def save_config(self) -> None:
         save_config(self.config_path, self.config)

@@ -16,8 +16,10 @@ from rkarrousel.formats import (
 from rkarrousel.imaging.canvases import render_crop_3_4, render_portrait_2_3, render_portrait_3_4
 from rkarrousel.imaging.colors import resolve_photo_colors
 from rkarrousel.imaging.frames import open_image
+from rkarrousel.imaging.pairs import render_pair
 from rkarrousel.imaging.panorama import iter_landscape_other, iter_split_2_3_to_3_4
 from rkarrousel.kinds import KIND_CROP, PLACEABLE_KINDS, arrange
+from rkarrousel.pairs import PAIR_KIND, partner_of
 
 
 def _main_kind(config: dict) -> str:
@@ -122,20 +124,38 @@ def finalize_size(img: Image.Image, config: dict) -> Image.Image:
     return img.resize((width, height), Image.Resampling.LANCZOS)
 
 
-def render_outputs(path: Path, config: dict, max_side: Optional[int] = None) -> List[Tuple[str, Image.Image]]:
-    """Rend toutes les sorties d'une photo en mémoire. `max_side` réduit la source (aperçus rapides)."""
+def _open_reduced(path, max_side: Optional[int]) -> Image.Image:
     img = open_image(path, max_side)
     if max_side and max(img.size) > max_side:
         img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+    return img
+
+
+def render_pair_output(path: Path, config: dict, max_side: Optional[int] = None) -> Optional[Image.Image]:
+    """Slide de la paire dont `path` est la première photo (config['pairs'] : première → seconde), ou None."""
+    partner = partner_of(config, path)
+    if not partner:
+        return None
+    config = config_for_photo(config, path)  # couleur du cadre propre à la première photo, s'il y en a une
+    return render_pair(_open_reduced(path, max_side), _open_reduced(Path(partner), max_side), config)
+
+
+def render_outputs(path: Path, config: dict, max_side: Optional[int] = None) -> List[Tuple[str, Image.Image]]:
+    """Rend toutes les sorties d'une photo en mémoire. `max_side` réduit la source (aperçus rapides)."""
+    pair = render_pair_output(path, config, max_side)
+    if pair is not None:
+        return [(PAIR_KIND, pair)]
+    img = _open_reduced(path, max_side)
     config = config_for_photo(config, path)
     return list(iter_outputs(img, config, crop_offset=crop_offset_for(config, path)))
 
 
 def render_output(path: Path, config: dict, kind: str, max_side: Optional[int] = None) -> Optional[Image.Image]:
     """Rend une seule sortie (pleine résolution par défaut), ou None si ce type n'existe pas pour cette photo."""
-    img = open_image(path, max_side)
-    if max_side and max(img.size) > max_side:
-        img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+    if kind == PAIR_KIND:
+        pair = render_pair_output(path, config, max_side)
+        return None if pair is None else (finalize_size(pair, config) if not max_side else pair)
+    img = _open_reduced(path, max_side)
     config = config_for_photo(config, path)
     for found, out in iter_outputs(img, config, only={kind}, crop_offset=crop_offset_for(config, path)):
         if found == kind:

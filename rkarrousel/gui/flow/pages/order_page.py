@@ -45,6 +45,7 @@ class OrderPage(Page):
                 self.holder, files, config, session.order, session.preview_cache,
                 on_change=self._set_order, get_config=lambda: dict(ctx.collect_config()),
                 dark=ctx.theme.dark, excluded=session.excluded, on_crop=self._set_crop_offset, on_adjust=self.on_adjust,
+                on_pairs=self._set_pairs,
             )
             self.view.pack(fill=tk.BOTH, expand=True)
         else:
@@ -67,6 +68,10 @@ class OrderPage(Page):
         self.ctx.session.order = list(order)
         self.ctx.session.excluded = set(excluded)
         self.on_change()
+
+    def _set_pairs(self, pairs: dict) -> None:
+        """Mémorise les paires de paysages de la session (elles ne sont pas des réglages : pas écrites dans la config)."""
+        self.ctx.session.pairs = dict(pairs)
 
     def _set_crop_offset(self, path: Path, offset: float) -> None:
         """Mémorise le recadrage choisi pour une photo (conservé d'une session à l'autre)."""
