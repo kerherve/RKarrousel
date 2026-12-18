@@ -6,6 +6,7 @@ from typing import Callable, Dict, Iterable, List, Sequence, Tuple
 from rkarrousel.formats import detect_ratio_type, output_format_of
 
 PAIR_KIND = "pair"  # type d'image d'une paire ; elle est rangée sous la première photo
+REPLACED_KIND = "part1_with_sig"  # la photo entière « droite » : la paire en tient lieu ; tranches et photo pivotée restent
 LANDSCAPE_TYPES = ("landscape_2_3", "landscape_other")
 
 
@@ -53,22 +54,22 @@ def source_of_key(key: str) -> str:
 
 
 def order_with_pair(order: Sequence[str], first: str, second: str, new_key: str) -> List[str]:
-    """Ordre après avoir jumelé : la paire prend la place de la première image des deux photos, leurs autres images
-    disparaissent."""
+    """Ordre après avoir jumelé : la paire se place à l'endroit de la première image de la première photo, et prend la
+    place de la photo entière « droite » des deux photos ; leurs autres images ne bougent pas."""
+    replaced = {f"{first}|{REPLACED_KIND}", f"{second}|{REPLACED_KIND}"}
     result: List[str] = []
     placed = False
     for key in order:
-        if source_of_key(key) in (first, second):
-            if not placed:
-                result.append(new_key)
-                placed = True
-        else:
+        if not placed and source_of_key(key) == first:
+            result.append(new_key)
+            placed = True
+        if key not in replaced:
             result.append(key)
     return result if placed else result + [new_key]
 
 
 def order_without_pair(order: Sequence[str], old_key: str, new_keys: Sequence[str]) -> List[str]:
-    """Ordre après avoir dissocié : les images des deux photos reprennent la place de la paire."""
+    """Ordre après avoir dissocié : les images qui reviennent (photos entières « droites ») prennent la place de la paire."""
     result: List[str] = []
     for key in order:
         result.extend(new_keys if key == old_key else [key])

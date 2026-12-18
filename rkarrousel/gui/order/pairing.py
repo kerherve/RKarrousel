@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from rkarrousel.i18n import t
 from rkarrousel.outputs import item_key
-from rkarrousel.pairs import PAIR_KIND, order_with_pair, order_without_pair
+from rkarrousel.pairs import PAIR_KIND, REPLACED_KIND, order_with_pair, order_without_pair
 from rkarrousel.pipeline import planned_items
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -72,7 +72,8 @@ class PairController:
         pairs = self._pairs()
         pairs.pop(str(tile.source), None)
         natural = planned_items(view.files, {**view.config_snapshot, "pairs": pairs})
-        mine = [item_key(path, kind) for path, kind in natural if path in (tile.source, tile.partner)]
+        mine = [item_key(path, kind) for path, kind in natural
+                if path in (tile.source, tile.partner) and kind == REPLACED_KIND]
         self._apply(pairs, order_without_pair(view.model.keys(), tile.key, mine))
         if mine:
             self._select(mine[0])

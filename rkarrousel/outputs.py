@@ -143,11 +143,10 @@ def render_pair_output(path: Path, config: dict, max_side: Optional[int] = None)
 def render_outputs(path: Path, config: dict, max_side: Optional[int] = None) -> List[Tuple[str, Image.Image]]:
     """Rend toutes les sorties d'une photo en mémoire. `max_side` réduit la source (aperçus rapides)."""
     pair = render_pair_output(path, config, max_side)
-    if pair is not None:
-        return [(PAIR_KIND, pair)]
+    result = [] if pair is None else [(PAIR_KIND, pair)]
     img = _open_reduced(path, max_side)
     config = config_for_photo(config, path)
-    return list(iter_outputs(img, config, crop_offset=crop_offset_for(config, path)))
+    return result + list(iter_outputs(img, config, crop_offset=crop_offset_for(config, path)))
 
 
 def render_output(path: Path, config: dict, kind: str, max_side: Optional[int] = None) -> Optional[Image.Image]:

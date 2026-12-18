@@ -9,7 +9,7 @@ from PIL import Image
 from rkarrousel.config import crop_offset_for
 from rkarrousel.kinds import KIND_CROP
 from rkarrousel.outputs import item_key
-from rkarrousel.pairs import PAIR_KIND, is_pairable, partner_of
+from rkarrousel.pairs import PAIR_KIND, is_pairable, partner_of, raw_pairs
 from rkarrousel.pipeline import merge_order, peek_size, planned_items
 
 # Réglages qui changent le rendu : quand l'un d'eux change, les aperçus en cache ne sont plus valables.
@@ -141,8 +141,9 @@ class OrderModel:
     def pairable(self, index: int, config: dict) -> bool:
         """Cette vignette est celle d'une photo paysage seule (pas déjà une paire) : on peut l'associer à une autre."""
         tile = self.tiles[index]
-        if tile.kind == PAIR_KIND:
-            return False
+        pairs = raw_pairs(config)
+        if tile.kind == PAIR_KIND or str(tile.source) in pairs or str(tile.source) in pairs.values():
+            return False  # une photo n'est que dans une paire à la fois
         if tile.source not in self._sizes:
             try:
                 self._sizes[tile.source] = peek_size(tile.source)
